@@ -267,6 +267,24 @@ fields:  temperature, humidity, alert
 time:    UTC
 ```
 
+## 13. Acesso e Visualização no Grafana (Dashboard Automático)
+
+Para visualizar os dados em tempo real:
+
+1. **Acesse o Grafana:** Abra o navegador e acesse [http://localhost:3000](http://localhost:3000)
+2. **Faça o Login:**
+   * **Usuário:** `admin`
+   * **Senha:** `admin` *(ou o valor definido em `GRAFANA_PASSWORD` no `.env`)*
+3. **Abra o Dashboard:**
+   * No menu lateral esquerdo, clique no ícone de **Dashboards** (quatro quadradinhos).
+   * Você verá uma pasta chamada **Capstone IoT**.
+
+### O que você verá no Dashboard:
+O painel consome os dados do bucket `monitoramento` em tempo real via linguagem **Flux**. Os painéis contam com inteligência visual (Thresholds) para acionar um alerta vermelho absoluto imediato caso os limites estabelecidos pela regra de negócio sejam violados:
+- **Painel de Temperatura:** Fica vermelho se a medição ultrapassar **37°C**.
+- **Painel de Umidade:** Fica vermelho se a medição exceder **70%**.
+
+
 ## Logs esperados
 
 ```text
