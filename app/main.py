@@ -2,28 +2,29 @@ import logging
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 
+from app.auth import require_api_key
 from app.config import Settings, get_settings
 from app.influx_client import InfluxWriter
+from app.logging_setup import configure_logging
 from app.models import HealthResponse, LatestTelemetry, RootResponse, StatusResponse
 from app.mqtt_client import MQTTSubscriber
+from app.services.email_service import EmailService
 from app.services.telemetry_service import TelemetryService
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="[%(levelname)s] %(message)s",
-)
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    configure_logging()
     settings = get_settings()
     logger.info("Aplicação iniciada")
 
     influx = InfluxWriter(settings)
-    telemetry = TelemetryService(settings, influx)
+    email = EmailService(settings)
+    telemetry = TelemetryService(settings, influx, email)
     mqtt_subscriber = MQTTSubscriber(settings, telemetry.process_payload)
 
     app.state.settings = settings
@@ -91,7 +92,7 @@ def health(request: Request) -> HealthResponse:
     )
 
 
-@app.get("/latest", response_model=LatestTelemetry)
+@app.get("/latest", response_model=LatestTelemetry, dependencies=[Depends(require_api_key)])
 def latest(request: Request) -> LatestTelemetry:
     reading = _telemetry(request).get_latest()
     if reading is None:
@@ -102,7 +103,7 @@ def latest(request: Request) -> LatestTelemetry:
     return reading
 
 
-@app.get("/status", response_model=StatusResponse)
+@app.get("/status", response_model=StatusResponse, dependencies=[Depends(require_api_key)])
 def status(request: Request) -> StatusResponse:
     return StatusResponse(
         mqtt_connected=_mqtt(request).connected,

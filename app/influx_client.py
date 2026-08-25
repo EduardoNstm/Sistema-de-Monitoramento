@@ -16,7 +16,7 @@ class InfluxWriter:
         self._settings = settings
         self._client = InfluxDBClient(
             url=settings.influxdb_url,
-            token=settings.influxdb_token,
+            token=settings.influxdb_write_token,
             org=settings.influxdb_org,
             timeout=10_000,
         )

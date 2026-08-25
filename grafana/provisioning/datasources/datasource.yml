@@ -11,4 +11,4 @@ datasources:
       defaultBucket: monitoramento
       tlsSkipVerify: true
     secureJsonData:
-      token: PREENCHER_TOKEN_INFLUXDB
+      token: ${INFLUXDB_READ_TOKEN}
