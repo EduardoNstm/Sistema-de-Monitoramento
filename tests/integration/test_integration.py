@@ -4,8 +4,13 @@ import time
 import httpx
 import pytest
 
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
 BASE_URL = "http://localhost:8000"
-API_KEY = "test-key"
+API_KEY = os.environ.get("API_KEY", "test-key")
 HEADERS = {"X-API-Key": API_KEY}
 
 

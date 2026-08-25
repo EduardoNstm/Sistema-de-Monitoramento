@@ -5,18 +5,25 @@ import httpx
 import paho.mqtt.client as mqtt
 import pytest
 
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
 BASE_URL = "http://localhost:8000"
 MQTT_BROKER = "broker.hivemq.com"
 MQTT_PORT = 8883
 MQTT_TOPIC = "armazem/01/telemetria"
-API_KEY = "test-key"
+API_KEY = os.environ.get("API_KEY", "test-key")
 HEADERS = {"X-API-Key": API_KEY}
 
 
 def publish_payload(payload: dict, use_tls: bool = True) -> None:
+    import uuid
+    client_id = f"e2e-test-publisher-{uuid.uuid4().hex[:8]}"
     client = mqtt.Client(
         callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
-        client_id="e2e-test-publisher",
+        client_id=client_id,
     )
     if use_tls:
         client.tls_set()

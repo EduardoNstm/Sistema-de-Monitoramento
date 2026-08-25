@@ -20,9 +20,12 @@ class MQTTSubscriber:
         self._on_message = on_message
         self._connected = False
 
+        import uuid
+        client_id = f"{settings.mqtt_client_id}-{uuid.uuid4().hex[:8]}"
+
         self._client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
-            client_id=settings.mqtt_client_id,
+            client_id=client_id,
             protocol=mqtt.MQTTv311,
         )
         self._client.on_connect = self._on_connect
