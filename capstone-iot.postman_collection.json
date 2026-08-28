@@ -1,0 +1,190 @@
+{
+  "info": {
+    "name": "Capstone IoT — Monitoramento Ambiental",
+    "description": "Coleção de requisições para testar o backend do projeto IoT Capstone.\n\nAnte de usar:\n1. Abra a aba 'Variables' desta coleção\n2. Substitua o valor de 'api_key' pelo seu API_KEY do arquivo .env",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "api_key",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Saúde do Sistema",
+      "item": [
+        {
+          "name": "GET /health — Verificar status (público)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Rota pública. Retorna o status de conexão do MQTT e do InfluxDB.\n\nResposta esperada (200 OK):\n{\n  \"mqtt\": true,\n  \"influxdb\": true\n}"
+          }
+        },
+        {
+          "name": "GET / — Identificar serviço (público)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Rota raiz pública. Identifica o serviço."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Telemetria (Protegidas — X-API-Key)",
+      "item": [
+        {
+          "name": "GET /latest — Última telemetria ✅ com chave válida",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/latest",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "latest"
+              ]
+            },
+            "description": "Retorna a última telemetria recebida do ESP32.\n\nRequer o header X-API-Key com o valor correto.\n\nResposta esperada (200 OK):\n{\n  \"temperatura\": 25.7,\n  \"umidade\": 61.3,\n  \"alerta\": false,\n  \"timestamp\": \"2026-08-25T18:00:00Z\",\n  \"device_id\": \"esp32-armazem-01\"\n}\n\nSe nenhuma telemetria foi recebida ainda:\n404 Not Found"
+          }
+        },
+        {
+          "name": "GET /latest — Sem API Key ❌ (esperado: 403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/latest",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "latest"
+              ]
+            },
+            "description": "Testa a proteção da rota sem enviar o header X-API-Key.\n\nResposta esperada (403 Forbidden):\n{\n  \"detail\": \"Forbidden\"\n}"
+          }
+        },
+        {
+          "name": "GET /latest — Chave errada ❌ (esperado: 403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/latest",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "latest"
+              ]
+            },
+            "description": "Testa a proteção da rota enviando uma chave incorreta.\n\nResposta esperada (403 Forbidden):\n{\n  \"detail\": \"Forbidden\"\n}"
+          }
+        },
+        {
+          "name": "GET /status — Estado do dispositivo ✅ com chave válida",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{api_key}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "status"
+              ]
+            },
+            "description": "Retorna o estado resumido do dispositivo.\n\nRequer o header X-API-Key com o valor correto.\n\nResposta esperada (200 OK):\n{\n  \"device_id\": \"esp32-armazem-01\",\n  \"mqtt_connected\": true,\n  \"last_reading\": \"...\"\n}"
+          }
+        },
+        {
+          "name": "GET /status — Sem API Key ❌ (esperado: 403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "status"
+              ]
+            },
+            "description": "Testa a proteção da rota /status sem enviar o header X-API-Key.\n\nResposta esperada (403 Forbidden):\n{\n  \"detail\": \"Forbidden\"\n}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Documentação",
+      "item": [
+        {
+          "name": "GET /docs — Swagger UI (público)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/docs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "docs"
+              ]
+            },
+            "description": "Abre a documentação interativa Swagger gerada automaticamente pelo FastAPI."
+          }
+        }
+      ]
+    }
+  ]
+}
