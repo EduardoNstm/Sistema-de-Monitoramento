@@ -1,0 +1,331 @@
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <DHTesp.h>
+#include <PubSubClient.h>
+
+// ===============================
+// CONFIGURAÇÃO DO HARDWARE
+// ===============================
+
+#define DHT_PIN 15
+#define BUZZER_PIN 4
+
+DHTesp dht;
+
+// ===============================
+// LIMITES DO ARMAZÉM
+// ===============================
+
+const float TEMP_LIMITE = 37.0;
+const float UMIDADE_LIMITE = 70.0;
+
+// ===============================
+// CONFIGURAÇÃO WI-FI
+// ===============================
+
+const char* WIFI_SSID = "Wokwi-GUEST";
+const char* WIFI_PASSWORD = "";
+
+// ===============================
+// CONFIGURAÇÃO MQTT
+// ===============================
+
+const char* MQTT_BROKER = "broker.hivemq.com";
+const int MQTT_PORT = 8883;
+
+const char* MQTT_TOPIC_TELEMETRY = "armazem/01/telemetria";
+const char* MQTT_TOPIC_STATUS = "armazem/01/status";
+
+WiFiClientSecure wifiClient;
+PubSubClient mqttClient(wifiClient);
+
+// ===============================
+// INTERVALOS
+// ===============================
+
+const unsigned long INTERVALO_LEITURA = 5000;
+const unsigned long INTERVALO_RECONEXAO_MQTT = 3000;
+
+unsigned long ultimaLeitura = 0;
+unsigned long ultimaTentativaMQTT = 0;
+
+// ===============================
+// CONEXÃO WI-FI
+// ===============================
+
+void conectarWiFi() {
+
+  Serial.print("Conectando ao Wi-Fi");
+
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+  while (WiFi.status() != WL_CONNECTED) {
+
+    delay(500);
+    Serial.print(".");
+  }
+
+  Serial.println();
+  Serial.println("Wi-Fi conectado!");
+
+  Serial.print("IP: ");
+  Serial.println(WiFi.localIP());
+}
+
+// ===============================
+// CONEXÃO MQTT
+// ===============================
+
+void conectarMQTT() {
+
+  if (mqttClient.connected()) {
+    return;
+  }
+
+  unsigned long agora = millis();
+
+  if (agora - ultimaTentativaMQTT < INTERVALO_RECONEXAO_MQTT) {
+    return;
+  }
+
+  ultimaTentativaMQTT = agora;
+
+  Serial.print("Conectando ao broker MQTT... ");
+
+  // ID único do cliente
+  String clientId = "esp32-armazem-01-";
+  clientId += String(random(0xffff), HEX);
+
+  if (mqttClient.connect(clientId.c_str())) {
+
+    Serial.println("CONECTADO!");
+
+    mqttClient.publish(
+      MQTT_TOPIC_STATUS,
+      "online",
+      true
+    );
+
+    Serial.print("Broker: ");
+    Serial.println(MQTT_BROKER);
+
+    Serial.print("Tópico de telemetria: ");
+    Serial.println(MQTT_TOPIC_TELEMETRY);
+
+  } else {
+
+    Serial.print("FALHA! Código MQTT: ");
+    Serial.println(mqttClient.state());
+  }
+}
+
+// ===============================
+// PUBLICAÇÃO MQTT
+// ===============================
+
+void publicarMQTT(
+  float temperatura,
+  float umidade,
+  bool alerta
+) {
+
+  if (!mqttClient.connected()) {
+
+    Serial.println("MQTT desconectado. Telemetria não enviada.");
+    return;
+  }
+
+  char payload[150];
+
+  snprintf(
+    payload,
+    sizeof(payload),
+    "{\"temperatura\":%.1f,\"umidade\":%.1f,\"alerta\":%s}",
+    temperatura,
+    umidade,
+    alerta ? "true" : "false"
+  );
+
+  bool publicado = mqttClient.publish(
+    MQTT_TOPIC_TELEMETRY,
+    payload
+  );
+
+  if (publicado) {
+
+    Serial.println();
+    Serial.println("MQTT: Telemetria enviada!");
+
+    Serial.print("Tópico: ");
+    Serial.println(MQTT_TOPIC_TELEMETRY);
+
+    Serial.print("Payload: ");
+    Serial.println(payload);
+
+  } else {
+
+    Serial.println("ERRO: Falha ao publicar mensagem MQTT.");
+  }
+}
+
+// ===============================
+// SETUP
+// ===============================
+
+void setup() {
+
+  Serial.begin(115200);
+
+  pinMode(BUZZER_PIN, OUTPUT);
+  digitalWrite(BUZZER_PIN, LOW);
+
+  dht.setup(DHT_PIN, DHTesp::DHT22);
+
+  Serial.println();
+  Serial.println("======================================");
+  Serial.println(" MONITORAMENTO AMBIENTAL INDUSTRIAL");
+  Serial.println("======================================");
+
+  conectarWiFi();
+
+  wifiClient.setInsecure();
+
+  mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
+
+  Serial.println();
+  Serial.println("Sistema iniciado. (MQTT TLS habilitado)");
+}
+
+// ===============================
+// LOOP
+// ===============================
+
+void loop() {
+
+  // ===============================
+  // VERIFICAR WI-FI
+  // ===============================
+
+  if (WiFi.status() != WL_CONNECTED) {
+
+    Serial.println("Wi-Fi desconectado!");
+    conectarWiFi();
+  }
+
+  // ===============================
+  // VERIFICAR MQTT
+  // ===============================
+
+  if (!mqttClient.connected()) {
+
+    conectarMQTT();
+  }
+
+  mqttClient.loop();
+
+  // ===============================
+  // LEITURA PERIÓDICA
+  // ===============================
+
+  unsigned long agora = millis();
+
+  if (agora - ultimaLeitura >= INTERVALO_LEITURA) {
+
+    ultimaLeitura = agora;
+
+    lerSensor();
+  }
+}
+
+// ===============================
+// LEITURA DO SENSOR
+// ===============================
+
+void lerSensor() {
+
+  TempAndHumidity dados = dht.getTempAndHumidity();
+
+  float temperatura = dados.temperature;
+  float umidade = dados.humidity;
+
+  // Verificar se a leitura é válida
+  if (isnan(temperatura) || isnan(umidade)) {
+
+    Serial.println("ERRO: Falha na leitura do DHT22!");
+
+    return;
+  }
+
+  Serial.println();
+  Serial.println("--------------------------------------");
+
+  Serial.print("Temperatura: ");
+  Serial.print(temperatura, 1);
+  Serial.println(" °C");
+
+  Serial.print("Umidade: ");
+  Serial.print(umidade, 1);
+  Serial.println(" %");
+
+  // ===============================
+  // VERIFICAÇÃO DOS LIMITES
+  // ===============================
+
+  bool alertaTemperatura =
+    temperatura > TEMP_LIMITE;
+
+  bool alertaUmidade =
+    umidade > UMIDADE_LIMITE;
+
+  bool alerta =
+    alertaTemperatura || alertaUmidade;
+
+  if (alerta) {
+
+    digitalWrite(BUZZER_PIN, HIGH);
+
+    Serial.println();
+    Serial.println("!!! ALERTA AMBIENTAL !!!");
+
+    if (alertaTemperatura) {
+
+      Serial.print(
+        "Temperatura acima do limite de "
+      );
+
+      Serial.print(TEMP_LIMITE);
+      Serial.println(" °C");
+    }
+
+    if (alertaUmidade) {
+
+      Serial.print(
+        "Umidade acima do limite de "
+      );
+
+      Serial.print(UMIDADE_LIMITE);
+      Serial.println(" %");
+    }
+
+    Serial.println("Buzzer: LIGADO");
+
+  } else {
+
+    digitalWrite(BUZZER_PIN, LOW);
+
+    Serial.println("Status: NORMAL");
+    Serial.println("Buzzer: DESLIGADO");
+  }
+
+  // ===============================
+  // ENVIAR DADOS VIA MQTT
+  // ===============================
+
+  publicarMQTT(
+    temperatura,
+    umidade,
+    alerta
+  );
+
+  Serial.println("--------------------------------------");
+}
